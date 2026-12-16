@@ -14,7 +14,6 @@
             --accent-glow: rgba(0, 229, 255, 0.22);
             --text-main: #ffffff;
             --text-muted: #8c8c8c;
-            --success: #22c55e;
             --danger: #ef4444;
         }
 
@@ -309,7 +308,6 @@
             line-height: 1.45;
         }
 
-        /* Modal for Multi-Key Vault */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -458,7 +456,7 @@
             <div class="upload-icon">🖼️</div>
             <h3>اختر صورة لبدء التعديل</h3>
             <p class="hint" style="margin-top: 6px;">
-                أضف كل مفاتيحك مرة واحدة والنظام يختار المفتاح المناسب تلقائياً لكل أداة
+                اختيار تلقائي للمفتاح الأنسب + انتقال فوري للمفتاح التالي عند تعذر الأول
             </p>
         </div>
 
@@ -471,7 +469,7 @@
 
     <div class="tools-panel" id="toolsPanel">
         <div class="auto-route-bar">
-            <span>المفتاح المختار تلقائياً للأداة الحالية: <span class="route-badge" id="autoMatchedLabel">غير محدد بعد</span></span>
+            <span>المسار التلقائي للأداة: <span class="route-badge" id="autoMatchedLabel">غير محدد بعد</span></span>
             <button class="btn" style="padding: 4px 9px; font-size: 0.74rem;" onclick="openKeysModal()">إدارة المفاتيح</button>
         </div>
 
@@ -550,25 +548,30 @@
         </div>
     </div>
 
-    <!-- Modal: إضافة وإدارة جميع المفاتيح في localStorage -->
+    <!-- Modal: خزنة المفاتيح مع نظام الأولوية والانتقال التلقائي -->
     <div class="modal-backdrop" id="keysModal">
         <div class="modal-card">
             <div class="modal-header">
-                <h3>🔑 خزنة المفاتيح والاختيار التلقائي</h3>
+                <h3>🔑 خزنة المفاتيح والانتقال التلقائي</h3>
                 <button class="btn" onclick="closeKeysModal()">✕</button>
             </div>
             <p class="hint">
-                أضف كل مفاتيحك هنا (تُحفظ محلياً في <b>localStorage</b> على جهازك فقط). عند استخدام أي أداة، يختار الكود تلقائياً المفتاح المطابق لتخصص الأداة أو يعتمد على المفتاح العام.
+                أضف كل مفاتيحك هنا (تُحفظ محلياً في <b>localStorage</b> على جهازك). النظام يجرب المفتاح المطابق للتخصص أولاً، وإذا فشل ينتقل تلقائياً للمفتاح التالي بالترتيب.
             </p>
 
             <div class="field-group">
-                <label for="keyLabel">اسم مميز للمفتاح (مثال: مفتاح الملابس أو حساب 1)</label>
-                <input type="text" id="keyLabel" placeholder="مثال: fal-clothes أو clipdrop-clean">
+                <label for="keyProvider">المنصة (الرابط يُحدد تلقائياً)</label>
+                <select id="keyProvider" onchange="onProviderChange()">
+                    <option value="pollinations">Pollinations AI (تلقائي / جاهز)</option>
+                    <option value="clipdrop">Clipdrop / Stability (إزالة وتحسين)</option>
+                    <option value="fal">fal.ai (تعديل وتوليد صور)</option>
+                    <option value="custom">مخصص (رابط افتراضي تلقائي حسب التخصص)</option>
+                </select>
             </div>
 
             <div class="field-group">
-                <label for="keyScope">تخصص المفتاح (تلقائي حسب الأداة)</label>
-                <select id="keyScope">
+                <label for="keyScope">تخصص المفتاح</label>
+                <select id="keyScope" onchange="onProviderChange()">
                     <option value="all">عام (يُستخدم لأي أداة كخيار احتياطي)</option>
                     <option value="generative">تغيير الملابس وإضافة عناصر</option>
                     <option value="remove">إزالة العناصر</option>
@@ -577,17 +580,22 @@
             </div>
 
             <div class="field-group">
-                <label for="keyEndpoint">رابط الـ Endpoint</label>
-                <input type="url" id="keyEndpoint" placeholder="https://api.example.com/v1/...">
+                <label for="keyLabel">اسم مميز للمفتاح (اختياري)</label>
+                <input type="text" id="keyLabel" placeholder="مثال: حساب 1 أو مفتاح احتياطي">
             </div>
 
             <div class="field-group">
                 <label for="keySecret">مفتاح الـ API</label>
-                <input type="password" id="keySecret" placeholder="الصق المفتاح هنا...">
+                <input type="password" id="keySecret" placeholder="الصق مفتاح الـ API هنا فقط...">
+            </div>
+
+            <div class="field-group" id="customUrlRow" style="display: none;">
+                <label for="customEndpoint">رابط مخصص (اختياري — يُترك فارغاً لاستخدام الافتراضي)</label>
+                <input type="url" id="customEndpoint" placeholder="اختياري...">
             </div>
 
             <div class="control-row">
-                <button class="btn btn-primary" style="flex: 1;" onclick="addKeyEntry()">➕ إضافة المفتاح للخزنة</button>
+                <button class="btn btn-primary" style="flex: 1;" onclick="addKeyEntry()">➕ حفظ المفتاح</button>
                 <button class="btn btn-danger" onclick="clearAllKeys()">🗑️ مسح الكل</button>
             </div>
 
@@ -602,7 +610,46 @@
     <div class="status-toast" id="toast"></div>
 
     <script>
-        const VAULT_STORAGE_KEY = 'ai_studio_key_vault_v1';
+        const VAULT_STORAGE_KEY = 'ai_studio_key_vault_v2';
+
+        const PROVIDER_PRESETS = {
+            pollinations: {
+                name: 'Pollinations AI',
+                endpoints: {
+                    all: 'https://text.pollinations.ai/openai',
+                    generative: 'https://text.pollinations.ai/openai',
+                    remove: 'https://text.pollinations.ai/openai',
+                    enhance: 'https://text.pollinations.ai/openai'
+                }
+            },
+            clipdrop: {
+                name: 'Clipdrop',
+                endpoints: {
+                    all: 'https://clipdrop-api.co/cleanup/v1',
+                    generative: 'https://clipdrop-api.co/text-to-image/v1',
+                    remove: 'https://clipdrop-api.co/cleanup/v1',
+                    enhance: 'https://clipdrop-api.co/image-upscaling/v1/upscale'
+                }
+            },
+            fal: {
+                name: 'fal.ai',
+                endpoints: {
+                    all: 'https://fal.run/fal-ai/flux/dev',
+                    generative: 'https://fal.run/fal-ai/flux-pro/kontext',
+                    remove: 'https://fal.run/fal-ai/flux-pro/kontext',
+                    enhance: 'https://fal.run/fal-ai/clarity-upscaler'
+                }
+            },
+            custom: {
+                name: 'مخصص',
+                endpoints: {
+                    all: 'https://text.pollinations.ai/openai',
+                    generative: 'https://text.pollinations.ai/openai',
+                    remove: 'https://clipdrop-api.co/cleanup/v1',
+                    enhance: 'https://clipdrop-api.co/image-upscaling/v1/upscale'
+                }
+            }
+        };
 
         const SCOPE_LABELS = {
             all: 'عام / تلقائي',
@@ -642,14 +689,24 @@
             clearTimeout(showToast._timer);
             showToast._timer = setTimeout(() => {
                 toast.style.display = 'none';
-            }, 3200);
+            }, 3400);
         }
 
         function setPrompt(id, val) {
             document.getElementById(id).value = val;
         }
 
-        /* إدارة خزنة المفاتيح في localStorage */
+        function onProviderChange() {
+            const provider = document.getElementById('keyProvider').value;
+            document.getElementById('customUrlRow').style.display = (provider === 'custom') ? 'flex' : 'none';
+        }
+
+        function getPresetEndpoint(provider, scope, customUrl) {
+            if (provider === 'custom' && customUrl) return customUrl;
+            const pack = PROVIDER_PRESETS[provider] || PROVIDER_PRESETS.pollinations;
+            return pack.endpoints[scope] || pack.endpoints.all;
+        }
+
         function loadKeysVault() {
             try {
                 const parsed = JSON.parse(localStorage.getItem(VAULT_STORAGE_KEY) || '[]');
@@ -665,29 +722,25 @@
             updateAutoRouteIndicator();
         }
 
-        function resolveKeyForTool(toolMode) {
-            const vault = loadKeysVault();
+        /* بناء قائمة مرتبة بالأولوية للمفاتيح المرشحة للأداة الحالية */
+        function getOrderedKeyCandidates(toolMode) {
+            const vault = loadKeysVault().filter(k => k && k.secret);
             const desiredScope = TOOL_TO_SCOPE[toolMode] || 'all';
 
-            // 1. أولوية لمفتاح يطابق تخصص الأداة تحديداً
-            const exactMatch = vault.find(k => k.scope === desiredScope && k.endpoint && k.secret);
-            if (exactMatch) {
-                return { entry: exactMatch, reason: `مطابق لتخصص (${SCOPE_LABELS[desiredScope]})` };
-            }
+            const exact = vault.filter(k => k.scope === desiredScope);
+            const general = vault.filter(k => k.scope === 'all');
+            const others = vault.filter(k => k.scope !== desiredScope && k.scope !== 'all');
 
-            // 2. fallback إلى مفتاح عام (all)
-            const generalMatch = vault.find(k => k.scope === 'all' && k.endpoint && k.secret);
-            if (generalMatch) {
-                return { entry: generalMatch, reason: 'مفتاح عام (تلقائي)' };
-            }
+            const ordered = [];
+            const seen = new Set();
 
-            // 3. fallback إلى أي مفتاح صالح آخر متوفر
-            const anyMatch = vault.find(k => k.endpoint && k.secret);
-            if (anyMatch) {
-                return { entry: anyMatch, reason: `بديل من (${SCOPE_LABELS[anyMatch.scope] || 'متاح'})` };
+            for (const item of [...exact, ...general, ...others]) {
+                if (!seen.has(item.id)) {
+                    seen.add(item.id);
+                    ordered.push(item);
+                }
             }
-
-            return null;
+            return ordered;
         }
 
         function updateAutoRouteIndicator() {
@@ -702,15 +755,19 @@
                 return;
             }
 
-            const picked = resolveKeyForTool(currentTab);
-            if (picked) {
-                badge.textContent = `${picked.entry.label} — ${picked.reason}`;
+            const candidates = getOrderedKeyCandidates(currentTab);
+            if (candidates.length > 0) {
+                const first = candidates[0];
+                const pName = (PROVIDER_PRESETS[first.provider] || PROVIDER_PRESETS.pollinations).name;
+                const extra = candidates.length > 1 ? ` (+${candidates.length - 1} احتياطي)` : '';
+                badge.textContent = `${first.label} (${pName})${extra}`;
             } else {
                 badge.textContent = 'لا يوجد مفتاح مسجل (الأدوات المحلية تعمل)';
             }
         }
 
         function openKeysModal() {
+            onProviderChange();
             renderKeysVault();
             document.getElementById('keysModal').classList.add('open');
         }
@@ -720,22 +777,26 @@
         }
 
         function addKeyEntry() {
-            const rawLabel = document.getElementById('keyLabel').value.trim();
+            const provider = document.getElementById('keyProvider').value;
             const scope = document.getElementById('keyScope').value;
-            const endpoint = document.getElementById('keyEndpoint').value.trim();
+            const rawLabel = document.getElementById('keyLabel').value.trim();
             const secret = document.getElementById('keySecret').value.trim();
+            const customUrl = document.getElementById('customEndpoint').value.trim();
 
-            if (!endpoint || !secret) {
-                showToast('أدخل رابط الـ Endpoint ومفتاح الـ API أولاً');
+            if (!secret) {
+                showToast('الصق مفتاح الـ API أولاً');
                 return;
             }
 
             const vault = loadKeysVault();
-            const label = rawLabel || `${SCOPE_LABELS[scope]} #${vault.length + 1}`;
+            const pName = (PROVIDER_PRESETS[provider] || PROVIDER_PRESETS.pollinations).name;
+            const label = rawLabel || `${pName} (${SCOPE_LABELS[scope]})`;
+            const endpoint = getPresetEndpoint(provider, scope, customUrl);
 
             vault.unshift({
                 id: 'k_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 label,
+                provider,
                 scope,
                 endpoint,
                 secret
@@ -743,9 +804,9 @@
 
             saveKeysVault(vault);
             document.getElementById('keyLabel').value = '';
-            document.getElementById('keyEndpoint').value = '';
             document.getElementById('keySecret').value = '';
-            showToast(`تمت إضافة "${label}" وربطه تلقائياً`);
+            document.getElementById('customEndpoint').value = '';
+            showToast(`تم حفظ "${label}" في الخزنة`);
         }
 
         function deleteKeyEntry(id) {
@@ -764,20 +825,23 @@
             const vault = loadKeysVault();
 
             if (!vault.length) {
-                container.innerHTML = '<p class="hint">لا توجد مفاتيح محفوظة حالياً. أضف مفاتيحك بالأعلى ليختار النظام الأنسب تلقائياً.</p>';
+                container.innerHTML = '<p class="hint">لا توجد مفاتيح محفوظة بعد. أضف مفاتيحك بالأعلى ليتم التبديل بينها تلقائياً عند الحاجة.</p>';
                 return;
             }
 
-            container.innerHTML = vault.map(item => `
-                <div class="key-item">
-                    <div class="key-meta">
-                        <span class="tag-pill">${SCOPE_LABELS[item.scope] || item.scope}</span>
-                        <span class="key-title">${escapeHtml(item.label)}</span>
-                        <span class="key-sub">${escapeHtml(item.endpoint)} • ••••${escapeHtml(item.secret.slice(-4))}</span>
+            container.innerHTML = vault.map((item, index) => {
+                const pName = (PROVIDER_PRESETS[item.provider] || PROVIDER_PRESETS.pollinations).name;
+                return `
+                    <div class="key-item">
+                        <div class="key-meta">
+                            <span class="tag-pill">#${index + 1} • ${escapeHtml(pName)} • ${SCOPE_LABELS[item.scope] || item.scope}</span>
+                            <span class="key-title">${escapeHtml(item.label)}</span>
+                            <span class="key-sub">المفتاح: ••••${escapeHtml(item.secret.slice(-4))}</span>
+                        </div>
+                        <button class="btn btn-danger" onclick="deleteKeyEntry('${item.id}')">حذف</button>
                     </div>
-                    <button class="btn btn-danger" onclick="deleteKeyEntry('${item.id}')">حذف</button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function escapeHtml(str) {
@@ -786,7 +850,6 @@
             }[s]));
         }
 
-        /* التنقل بين الأدوات */
         function switchTab(tabName, btn) {
             currentTab = tabName;
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -799,7 +862,6 @@
             updateAutoRouteIndicator();
         }
 
-        /* تحميل الصورة وحفظ التاريخ */
         fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
@@ -1084,10 +1146,63 @@
             img.src = historyStack[historyStack.length - 1];
         }
 
-        /* تنفيذ الأداة باختيار المفتاح المناسب تلقائياً */
+        async function sendRequestWithCandidate(candidate, mode, prompt, imageBase64, maskBase64) {
+            const endpoint = candidate.endpoint || getPresetEndpoint(candidate.provider, TOOL_TO_SCOPE[mode], '');
+
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${candidate.secret}`,
+                    'x-api-key': candidate.secret
+                },
+                body: JSON.stringify({
+                    mode,
+                    prompt,
+                    image: imageBase64,
+                    mask: maskBase64,
+                    width: mainCanvas.width,
+                    height: mainCanvas.height
+                })
+            });
+
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+
+            const contentType = res.headers.get('content-type') || '';
+            let outputSrc = '';
+
+            if (contentType.includes('image/')) {
+                const blob = await res.blob();
+                outputSrc = URL.createObjectURL(blob);
+            } else {
+                const data = await res.json();
+                outputSrc = data.image || data.url || data.output || (data.data && (data.data.url || data.data[0]?.url)) || '';
+                if (outputSrc && !outputSrc.startsWith('http') && !outputSrc.startsWith('data:')) {
+                    outputSrc = 'data:image/png;base64,' + outputSrc;
+                }
+            }
+
+            if (!outputSrc) {
+                throw new Error('استجابة بدون صورة');
+            }
+
+            const resultImg = new Image();
+            resultImg.crossOrigin = 'anonymous';
+            await new Promise((resolve, reject) => {
+                resultImg.onload = resolve;
+                resultImg.onerror = () => reject(new Error('تعذر تحميل الصورة الناتجة'));
+                resultImg.src = outputSrc;
+            });
+
+            return resultImg;
+        }
+
+        /* تنفيذ الأداة مع الانتقال التلقائي للمفتاح التالي عند فشل المفتاح الحالي */
         async function runAIEdit(mode) {
-            const picked = resolveKeyForTool(mode);
-            if (!picked) {
+            const candidates = getOrderedKeyCandidates(mode);
+            if (!candidates.length) {
                 showToast('أضف مفتاح API أولاً من زر 🔑 المفاتيح');
                 openKeysModal();
                 return;
@@ -1111,75 +1226,48 @@
             const loader = document.getElementById('loader');
             const loaderText = document.getElementById('loaderText');
             loader.style.display = 'flex';
-            loaderText.textContent = `جاري الإرسال عبر (${picked.entry.label})...`;
 
-            try {
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = mainCanvas.width;
-                tempCanvas.height = mainCanvas.height;
-                const tCtx = tempCanvas.getContext('2d');
-                tCtx.drawImage(mainCanvas, 0, 0);
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = mainCanvas.width;
+            tempCanvas.height = mainCanvas.height;
+            const tCtx = tempCanvas.getContext('2d');
+            tCtx.drawImage(mainCanvas, 0, 0);
 
-                const imageBase64 = tempCanvas.toDataURL('image/jpeg', 0.9);
-                const maskBase64 = (mode === 'remove') ? maskCanvas.toDataURL('image/png') : null;
+            const imageBase64 = tempCanvas.toDataURL('image/jpeg', 0.9);
+            const maskBase64 = (mode === 'remove') ? maskCanvas.toDataURL('image/png') : null;
 
-                const res = await fetch(picked.entry.endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${picked.entry.secret}`,
-                        'x-api-key': picked.entry.secret
-                    },
-                    body: JSON.stringify({
-                        mode,
-                        prompt,
-                        image: imageBase64,
-                        mask: maskBase64,
-                        width: mainCanvas.width,
-                        height: mainCanvas.height
-                    })
-                });
+            let lastError = null;
+            let succeededCandidate = null;
+            let finalImg = null;
 
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
+            for (let i = 0; i < candidates.length; i++) {
+                const candidate = candidates[i];
+                const stepNote = candidates.length > 1 ? ` (${i + 1}/${candidates.length})` : '';
+                loaderText.textContent = i === 0
+                    ? `جاري الإرسال عبر ${candidate.label}${stepNote}...`
+                    : `فشل السابق — انتقال تلقائي إلى ${candidate.label}${stepNote}...`;
+
+                try {
+                    finalImg = await sendRequestWithCandidate(candidate, mode, prompt, imageBase64, maskBase64);
+                    succeededCandidate = candidate;
+                    break;
+                } catch (err) {
+                    console.warn(`Key failed [${candidate.label}]:`, err);
+                    lastError = err;
                 }
+            }
 
-                const contentType = res.headers.get('content-type') || '';
-                let outputSrc = '';
+            loader.style.display = 'none';
 
-                if (contentType.includes('image/')) {
-                    const blob = await res.blob();
-                    outputSrc = URL.createObjectURL(blob);
-                } else {
-                    const data = await res.json();
-                    outputSrc = data.image || data.url || data.output || (data.data && (data.data.url || data.data[0]?.url)) || '';
-                    if (outputSrc && !outputSrc.startsWith('http') && !outputSrc.startsWith('data:')) {
-                        outputSrc = 'data:image/png;base64,' + outputSrc;
-                    }
-                }
-
-                if (!outputSrc) {
-                    throw new Error('لم يتم العثور على صورة في استجابة الـ API');
-                }
-
-                const resultImg = new Image();
-                resultImg.crossOrigin = 'anonymous';
-                await new Promise((resolve, reject) => {
-                    resultImg.onload = resolve;
-                    resultImg.onerror = () => reject(new Error('تعذر تحميل الصورة الناتجة'));
-                    resultImg.src = outputSrc;
-                });
-
+            if (finalImg && succeededCandidate) {
                 ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
-                ctx.drawImage(resultImg, 0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.drawImage(finalImg, 0, 0, mainCanvas.width, mainCanvas.height);
                 clearMask();
                 saveState();
-                showToast(`تم التنفيذ عبر ${picked.entry.label}`);
-            } catch (err) {
-                console.error(err);
-                showToast(`فشل الطلب عبر ${picked.entry.label} (${err.message})`);
-            } finally {
-                loader.style.display = 'none';
+                const fallbackUsed = succeededCandidate.id !== candidates[0].id ? ' (بعد الانتقال التلقائي)' : '';
+                showToast(`تم التنفيذ عبر ${succeededCandidate.label}${fallbackUsed}`);
+            } else {
+                showToast(`تعذر التنفيذ بجميع المفاتيح المتاحة (${lastError ? lastError.message : 'خطأ غير معروف'})`);
             }
         }
 
