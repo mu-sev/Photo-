@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Studio | محرر الصور المتكامل</title>
+    <style>
+        :root {
+            --bg-main: #000000;
+            --bg-panel: #0c0c0c;
+            --bg-card: #161616;
+            --border: #262626;
+            --accent: #00e5ff;
+            --accent-glow: rgba(0, 229, 255, 0.22);
+            --text-main: #ffffff;
+            --text-muted: #8c8c8c;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        header {
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        .logo {
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 7px 11px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000000;
+            border-color: var(--accent);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.14);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+
+        /* Main Workspace */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            position: relative;
+        }
+
+        .upload-zone {
+            width: 100%;
+            max-width: 520px;
+            min-height: 270px;
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            background: var(--bg-panel);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 22px;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent);
+            background: #101010;
+        }
+
+        .upload-icon {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+        }
+
+        .canvas-container {
+            display: none;
+            position: relative;
+            max-width: 100%;
+            max-height: 52vh;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+            touch-action: none;
+            background: #050505;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 52vh;
+            object-fit: contain;
+        }
+
+        #maskCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            opacity: 0.55;
+        }
+
+        .crop-box {
+            position: absolute;
+            display: none;
+            border: 2px dashed var(--accent);
+            background: rgba(0, 229, 255, 0.12);
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        /* Tools Dock */
+        .tools-panel {
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            padding: 12px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tool-tabs {
+            display: flex;
+            gap: 7px;
+            overflow-x: auto;
+            padding-bottom: 3px;
+        }
+
+        .tool-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .tab-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 9px 13px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .tab-btn.active {
+            background: rgba(0, 229, 255, 0.12);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .tool-controls {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tool-controls.active {
+            display: flex;
+        }
+
+        .control-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        input[type="text"], input[type="password"], input[type="url"], select {
+            flex: 1;
+            min-width: 170px;
+            background: #090909;
+            border: 1px solid var(--border);
+            color: #ffffff;
+            padding: 9px 11px;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent);
+        }
+
+        input[type="range"] {
+            accent-color: var(--accent);
+            flex: 1;
+            min-width: 90px;
+        }
+
+        .presets {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .preset-chip {
+            background: #090909;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .preset-chip:hover {
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        /* Modal for API Keys */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 480px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 88vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field-group label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Loader & Toast */
+        .loader-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 120;
+            gap: 14px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 42px;
+            height: 42px;
+            border: 4px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-toast {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #141414;
+            border: 1px solid var(--accent);
+            color: #ffffff;
+            padding: 9px 16px;
+            border-radius: 24px;
+            font-size: 0.82rem;
+            display: none;
+            z-index: 150;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.8);
+            max-width: 92vw;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">⚡ <span>AI</span> STUDIO</div>
+        <div class="header-actions">
+            <button class="btn" onclick="openKeysModal()">🔑 المفاتيح</button>
+            <span id="editorActions" style="display: none; gap: 6px;">
+                <button class="btn" onclick="undoAction()">↩️ تراجع</button>
+                <button class="btn" onclick="resetImage()">🔄 الأصل</button>
+                <button class="btn btn-primary" onclick="downloadImage()">💾 حفظ</button>
+            </span>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <input type="file" id="fileInput" accept="image/*" hidden>
+
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">🖼️</div>
+            <h3>اختر صورة لبدء التعديل</h3>
+            <p class="hint" style="margin-top: 6px;">
+                أدوات فورية بدون مفاتيح + ربط مرن بمفاتيح الـ API المخزنة في متصفحك فقط
+            </p>
+        </div>
+
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="mainCanvas"></canvas>
+            <canvas id="maskCanvas"></canvas>
+            <div class="crop-box" id="cropBox"></div>
+        </div>
+    </div>
+
+    <div class="tools-panel" id="toolsPanel">
+        <div class="tool-tabs">
+            <button class="tab-btn active" data-tab="clothes" onclick="switchTab('clothes', this)">👕 تغيير الملابس</button>
+            <button class="tab-btn" data-tab="remove" onclick="switchTab('remove', this)">🧹 إزالة أشياء</button>
+            <button class="tab-btn" data-tab="add" onclick="switchTab('add', this)">✨ إضافة أشياء</button>
+            <button class="tab-btn" data-tab="enhance" onclick="switchTab('enhance', this)">💎 تحسين الجودة</button>
+            <button class="tab-btn" data-tab="crop" onclick="switchTab('crop', this)">✂️ قص وفلاتر</button>
+        </div>
+
+        <!-- 1. تغيير الملابس -->
+        <div class="tool-controls active" id="tab-clothes">
+            <div class="presets">
+                <span class="preset-chip" onclick="setPrompt('clothesPrompt', 'wearing a sleek black hoodie')">هودي أسود</span>
+                <span class="preset-chip" onclick="setPrompt('clothesPrompt', 'wearing a formal dark suit and tie')">بدلة رسمية</span>
+                <span class="preset-chip" onclick="setPrompt('clothesPrompt', 'wearing a black leather jacket')">جاكيت جلد</span>
+                <span class="preset-chip" onclick="setPrompt('clothesPrompt', 'wearing minimalist dark streetwear')">ستريت وير داكن</span>
+            </div>
+            <div class="control-row">
+                <input type="text" id="clothesPrompt" placeholder="اكتب وصف الملابس (يفضل بالإنجليزي)...">
+                <button class="btn btn-primary" onclick="runAIEdit('clothes')">تطبيق بالـ AI</button>
+            </div>
+            <p class="hint">يستخدم مفتاح وأداة <b>توليد وتعديل الصور</b> المحفوظة في نافذة المفاتيح.</p>
+        </div>
+
+        <!-- 2. إزالة أشياء -->
+        <div class="tool-controls" id="tab-remove">
+            <div class="control-row">
+                <span class="hint">حجم الفرشاة:</span>
+                <input type="range" id="brushSize" min="10" max="75" value="30">
+                <button class="btn" onclick="clearMask()">مسح التحديد</button>
+            </div>
+            <div class="control-row">
+                <button class="btn" style="flex: 1;" onclick="localSmartRemove()">⚡ إزالة محلية (فوري)</button>
+                <button class="btn btn-primary" style="flex: 1;" onclick="runAIEdit('remove')">🤖 إزالة بالـ AI</button>
+            </div>
+            <p class="hint">ارسم بإصبعك فوق العنصر المراد إزالته ثم اختر المسح المحلي السريع أو المسح عبر الـ AI.</p>
+        </div>
+
+        <!-- 3. إضافة أشياء -->
+        <div class="tool-controls" id="tab-add">
+            <div class="presets">
+                <span class="preset-chip" onclick="setPrompt('addPrompt', 'add dark sunglasses naturally')">نظارة شمسية</span>
+                <span class="preset-chip" onclick="setPrompt('addPrompt', 'change background to moody night city with subtle neon lights')">خلفية ليلية</span>
+                <span class="preset-chip" onclick="setPrompt('addPrompt', 'add soft rim lighting and studio depth')">إضاءة استوديو</span>
+            </div>
+            <div class="control-row">
+                <input type="text" id="addPrompt" placeholder="اكتب العنصر أو التعديل المراد إضافته...">
+                <button class="btn btn-primary" onclick="runAIEdit('add')">إضافة بالـ AI</button>
+            </div>
+        </div>
+
+        <!-- 4. تحسين الجودة -->
+        <div class="tool-controls" id="tab-enhance">
+            <div class="control-row">
+                <button class="btn" style="flex: 1;" onclick="localSharpen()">⚡ حدة وتفاصيل (محلي)</button>
+                <button class="btn btn-primary" style="flex: 1;" onclick="runAIEdit('enhance')">💎 تحسين جودة (AI)</button>
+            </div>
+            <div class="control-row">
+                <span class="hint">السطوع:</span>
+                <input type="range" id="brightnessRange" min="60" max="150" value="100" oninput="previewAdjustments()">
+                <span class="hint">التباين:</span>
+                <input type="range" id="contrastRange" min="60" max="160" value="100" oninput="previewAdjustments()">
+                <button class="btn" onclick="commitAdjustments()">تثبيت</button>
+            </div>
+        </div>
+
+        <!-- 5. قص وفلاتر -->
+        <div class="tool-controls" id="tab-crop">
+            <div class="control-row">
+                <span class="hint">القص: اسحب على الصورة لتحديد الإطار</span>
+                <button class="btn" onclick="clearCropBox()">إلغاء التحديد</button>
+                <button class="btn btn-primary" onclick="applyCrop()">✂️ قص الآن</button>
+            </div>
+            <div class="presets">
+                <span class="preset-chip" onclick="applyPresetFilter('none')">بدون فلتر</span>
+                <span class="preset-chip" onclick="applyPresetFilter('grayscale(100%) contrast(115%)')">أبيض وأسود</span>
+                <span class="preset-chip" onclick="applyPresetFilter('sepia(45%) contrast(108%)')">دافئ</span>
+                <span class="preset-chip" onclick="applyPresetFilter('saturate(135%) contrast(110%)')">حيوي</span>
+                <span class="preset-chip" onclick="applyPresetFilter('brightness(92%) contrast(125%)')">سينمائي داكن</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: إدارة مفاتيح API في localStorage -->
+    <div class="modal-backdrop" id="keysModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>🔑 إعدادات مفاتيح API (محلياً)</h3>
+                <button class="btn" onclick="closeKeysModal()">✕</button>
+            </div>
+            <p class="hint">
+                تُحفظ البيانات داخل <b>localStorage</b> في متصفحك فقط ولا تُرسل إلى أي خادم وسيط تابع لنا.
+            </p>
+
+            <div class="field-group">
+                <label for="aiEndpoint">رابط Endpoint لتعديل/توليد الصور (JSON POST)</label>
+                <input type="url" id="aiEndpoint" placeholder="https://api.example.com/v1/image-edit">
+            </div>
+
+            <div class="field-group">
+                <label for="aiApiKey">مفتاح الـ API الخاص بتعديل الصور (Bearer / Key)</label>
+                <input type="password" id="aiApiKey" placeholder="الصق مفتاح الـ API هنا...">
+            </div>
+
+            <div class="field-group">
+                <label for="enhanceEndpoint">رابط Endpoint اختياري لتحسين الجودة / الإزالة</label>
+                <input type="url" id="enhanceEndpoint" placeholder="اختياري — يُستخدم عند توفره أو يُستخدم المسار الرئيسي">
+            </div>
+
+            <div class="field-group">
+                <label for="enhanceApiKey">مفتاح إضافي اختياري</label>
+                <input type="password" id="enhanceApiKey" placeholder="اختياري...">
+            </div>
+
+            <div class="control-row" style="margin-top: 4px;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="saveKeysToStorage()">💾 حفظ المفاتيح</button>
+                <button class="btn btn-danger" onclick="clearKeysFromStorage()">🗑️ مسح المفاتيح</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loader & Toast -->
+    <div class="loader-overlay" id="loader">
+        <div class="spinner"></div>
+        <div id="loaderText" style="font-weight: 600;">جاري المعالجة...</div>
+    </div>
+    <div class="status-toast" id="toast"></div>
+
+    <script>
+        const STORAGE_KEY = 'ai_studio_keys_v1';
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadZone = document.getElementById('uploadZone');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const mainCanvas = document.getElementById('mainCanvas');
+        const maskCanvas = document.getElementById('maskCanvas');
+        const cropBox = document.getElementById('cropBox');
+        const ctx = mainCanvas.getContext('2d', { willReadFrequently: true });
+        const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+        let originalImage = null;
+        let historyStack = [];
+        let currentTab = 'clothes';
+        let isDrawingMask = false;
+        let isCropping = false;
+        let cropStart = null;
+        let cropRect = null;
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.style.display = 'none';
+            }, 3200);
+        }
+
+        function setPrompt(id, val) {
+            document.getElementById(id).value = val;
+        }
+
+        /* إدارة المفاتيح في localStorage */
+        function getStoredKeys() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function openKeysModal() {
+            const keys = getStoredKeys();
+            document.getElementById('aiEndpoint').value = keys.aiEndpoint || '';
+            document.getElementById('aiApiKey').value = keys.aiApiKey || '';
+            document.getElementById('enhanceEndpoint').value = keys.enhanceEndpoint || '';
+            document.getElementById('enhanceApiKey').value = keys.enhanceApiKey || '';
+            document.getElementById('keysModal').classList.add('open');
+        }
+
+        function closeKeysModal() {
+            document.getElementById('keysModal').classList.remove('open');
+        }
+
+        function saveKeysToStorage() {
+            const payload = {
+                aiEndpoint: document.getElementById('aiEndpoint').value.trim(),
+                aiApiKey: document.getElementById('aiApiKey').value.trim(),
+                enhanceEndpoint: document.getElementById('enhanceEndpoint').value.trim(),
+                enhanceApiKey: document.getElementById('enhanceApiKey').value.trim()
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            closeKeysModal();
+            showToast('تم حفظ المفاتيح في localStorage على جهازك');
+        }
+
+        function clearKeysFromStorage() {
+            localStorage.removeItem(STORAGE_KEY);
+            document.getElementById('aiEndpoint').value = '';
+            document.getElementById('aiApiKey').value = '';
+            document.getElementById('enhanceEndpoint').value = '';
+            document.getElementById('enhanceApiKey').value = '';
+            showToast('تم مسح المفاتيح من المتصفح');
+        }
+
+        /* التنقل بين الأدوات */
+        function switchTab(tabName, btn) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.tool-controls').forEach(c => c.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+
+            maskCanvas.style.pointerEvents = (tabName === 'remove') ? 'auto' : 'none';
+            if (tabName !== 'crop') clearCropBox();
+        }
+
+        /* تحميل الصورة وحفظ التاريخ */
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    originalImage = img;
+                    initCanvas(img);
+                    uploadZone.style.display = 'none';
+                    canvasContainer.style.display = 'block';
+                    document.getElementById('toolsPanel').style.display = 'flex';
+                    document.getElementById('editorActions').style.display = 'inline-flex';
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function initCanvas(img) {
+            const maxDim = 1024;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                }
+            }
+            mainCanvas.width = w;
+            mainCanvas.height = h;
+            maskCanvas.width = w;
+            maskCanvas.height = h;
+            ctx.drawImage(img, 0, 0, w, h);
+            historyStack = [];
+            saveState();
+        }
+
+        function saveState() {
+            if (historyStack.length >= 10) historyStack.shift();
+            historyStack.push(mainCanvas.toDataURL('image/png'));
+        }
+
+        function undoAction() {
+            if (historyStack.length <= 1) {
+                showToast('لا توجد خطوات سابقة للتراجع');
+                return;
+            }
+            historyStack.pop();
+            const prev = historyStack[historyStack.length - 1];
+            const img = new Image();
+            img.onload = () => {
+                ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+                resetSliders();
+                showToast('تم التراجع');
+            };
+            img.src = prev;
+        }
+
+        function resetImage() {
+            if (!originalImage) return;
+            initCanvas(originalImage);
+            clearMask();
+            clearCropBox();
+            resetSliders();
+            showToast('تمت استعادة الصورة الأصلية');
+        }
+
+        function resetSliders() {
+            document.getElementById('brightnessRange').value = 100;
+            document.getElementById('contrastRange').value = 100;
+        }
+
+        /* إحداثيات اللمس والماوس */
+        function getCanvasCoords(e) {
+            const rect = mainCanvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: Math.max(0, Math.min(mainCanvas.width, (clientX - rect.left) * (mainCanvas.width / rect.width))),
+                y: Math.max(0, Math.min(mainCanvas.height, (clientY - rect.top) * (mainCanvas.height / rect.height))),
+                displayX: clientX - rect.left,
+                displayY: clientY - rect.top,
+                scaleX: rect.width / mainCanvas.width,
+                scaleY: rect.height / mainCanvas.height
+            };
+        }
+
+        /* فرشاة الإزالة + تحديد القص */
+        canvasContainer.addEventListener('pointerdown', (e) => {
+            if (currentTab === 'remove') {
+                isDrawingMask = true;
+                drawMaskPoint(e);
+            } else if (currentTab === 'crop') {
+                isCropping = true;
+                const p = getCanvasCoords(e);
+                cropStart = p;
+                cropBox.style.display = 'block';
+                cropBox.style.left = p.displayX + 'px';
+                cropBox.style.top = p.displayY + 'px';
+                cropBox.style.width = '0px';
+                cropBox.style.height = '0px';
+            }
+        });
+
+        canvasContainer.addEventListener('pointermove', (e) => {
+            if (isDrawingMask && currentTab === 'remove') {
+                drawMaskPoint(e);
+            } else if (isCropping && currentTab === 'crop' && cropStart) {
+                const p = getCanvasCoords(e);
+                const x = Math.min(cropStart.x, p.x);
+                const y = Math.min(cropStart.y, p.y);
+                const w = Math.abs(p.x - cropStart.x);
+                const h = Math.abs(p.y - cropStart.y);
+                cropRect = { x, y, w, h };
+
+                cropBox.style.left = (x * p.scaleX) + 'px';
+                cropBox.style.top = (y * p.scaleY) + 'px';
+                cropBox.style.width = (w * p.scaleX) + 'px';
+                cropBox.style.height = (h * p.scaleY) + 'px';
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDrawingMask = false;
+            isCropping = false;
+        });
+
+        function drawMaskPoint(e) {
+            const p = getCanvasCoords(e);
+            const size = Number(document.getElementById('brushSize').value);
+            maskCtx.fillStyle = '#00e5ff';
+            maskCtx.beginPath();
+            maskCtx.arc(p.x, p.y, size / 2, 0, Math.PI * 2);
+            maskCtx.fill();
+        }
+
+        function clearMask() {
+            maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+        }
+
+        function clearCropBox() {
+            cropRect = null;
+            cropStart = null;
+            cropBox.style.display = 'none';
+        }
+
+        function applyCrop() {
+            if (!cropRect || cropRect.w < 12 || cropRect.h < 12) {
+                showToast('اسحب لتحديد مساحة قص مناسبة أولاً');
+                return;
+            }
+            const cropped = ctx.getImageData(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+            mainCanvas.width = Math.round(cropRect.w);
+            mainCanvas.height = Math.round(cropRect.h);
+            maskCanvas.width = mainCanvas.width;
+            maskCanvas.height = mainCanvas.height;
+            ctx.putImageData(cropped, 0, 0);
+            clearCropBox();
+            saveState();
+            showToast('تم قص الصورة');
+        }
+
+        /* أدوات محلية فورية بدون إنترنت */
+        function localSmartRemove() {
+            const w = mainCanvas.width;
+            const h = mainCanvas.height;
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const mData = maskCtx.getImageData(0, 0, w, h).data;
+            const data = imgData.data;
+
+            const maskMap = new Uint8Array(w * h);
+            let countMarked = 0;
+            for (let i = 0; i < w * h; i++) {
+                if (mData[i * 4 + 3] > 0) {
+                    maskMap[i] = 1;
+                    countMarked++;
+                }
+            }
+            if (!countMarked) {
+                showToast('حدد الجزء المطلوب إزالته بالفرشاة أولاً');
+                return;
+            }
+
+            for (let pass = 0; pass < 35; pass++) {
+                for (let y = 1; y < h - 1; y++) {
+                    for (let x = 1; x < w - 1; x++) {
+                        const idx = y * w + x;
+                        if (maskMap[idx] === 1) {
+                            let r = 0, g = 0, b = 0, nCount = 0;
+                            const adj = [idx - 1, idx + 1, idx - w, idx + w];
+                            for (const n of adj) {
+                                if (maskMap[n] === 0) {
+                                    r += data[n * 4];
+                                    g += data[n * 4 + 1];
+                                    b += data[n * 4 + 2];
+                                    nCount++;
+                                }
+                            }
+                            if (nCount > 0) {
+                                data[idx * 4] = r / nCount;
+                                data[idx * 4 + 1] = g / nCount;
+                                data[idx * 4 + 2] = b / nCount;
+                                maskMap[idx] = 0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            clearMask();
+            saveState();
+            showToast('تمت الإزالة المحلية');
+        }
+
+        function localSharpen() {
+            const w = mainCanvas.width;
+            const h = mainCanvas.height;
+            const src = ctx.getImageData(0, 0, w, h).data;
+            const out = ctx.createImageData(w, h);
+            const dst = out.data;
+            const kernel = [0, -1, 0, -1, 5, -1, 0, -1, 0];
+
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    let r = 0, g = 0, b = 0;
+                    for (let ky = -1; ky <= 1; ky++) {
+                        for (let kx = -1; kx <= 1; kx++) {
+                            const idx = ((y + ky) * w + (x + kx)) * 4;
+                            const weight = kernel[(ky + 1) * 3 + (kx + 1)];
+                            r += src[idx] * weight;
+                            g += src[idx + 1] * weight;
+                            b += src[idx + 2] * weight;
+                        }
+                    }
+                    const dIdx = (y * w + x) * 4;
+                    dst[dIdx] = Math.min(255, Math.max(0, r));
+                    dst[dIdx + 1] = Math.min(255, Math.max(0, g));
+                    dst[dIdx + 2] = Math.min(255, Math.max(0, b));
+                    dst[dIdx + 3] = 255;
+                }
+            }
+            ctx.putImageData(out, 0, 0);
+            saveState();
+            showToast('تمت زيادة حدة التفاصيل');
+        }
+
+        function previewAdjustments() {
+            if (!historyStack.length) return;
+            const b = document.getElementById('brightnessRange').value;
+            const c = document.getElementById('contrastRange').value;
+            const img = new Image();
+            img.onload = () => {
+                ctx.filter = `brightness(${b}%) contrast(${c}%)`;
+                ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.filter = 'none';
+            };
+            img.src = historyStack[historyStack.length - 1];
+        }
+
+        function commitAdjustments() {
+            saveState();
+            resetSliders();
+            showToast('تم تثبيت السطوع والتباين');
+        }
+
+        function applyPresetFilter(cssFilter) {
+            if (!historyStack.length) return;
+            const img = new Image();
+            img.onload = () => {
+                ctx.filter = cssFilter;
+                ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.filter = 'none';
+                saveState();
+                showToast('تم تطبيق الفلتر');
+            };
+            img.src = historyStack[historyStack.length - 1];
+        }
+
+        /* استدعاء API باستخدام المفاتيح المحفوظة في localStorage */
+        async function runAIEdit(mode) {
+            const keys = getStoredKeys();
+            const useSecondary = (mode === 'enhance' || mode === 'remove') && keys.enhanceEndpoint;
+            const endpoint = useSecondary ? keys.enhanceEndpoint : keys.aiEndpoint;
+            const apiKey = useSecondary ? (keys.enhanceApiKey || keys.aiApiKey) : keys.aiApiKey;
+
+            if (!endpoint || !apiKey) {
+                showToast('أضف الـ Endpoint ومفتاح الـ API أولاً من زر 🔑 المفاتيح');
+                openKeysModal();
+                return;
+            }
+
+            let prompt = '';
+            if (mode === 'clothes') {
+                const raw = document.getElementById('clothesPrompt').value.trim();
+                if (!raw) return showToast('اكتب وصف الملابس أولاً');
+                prompt = `Change only the clothing to: ${raw}, keep identity, face, pose, and lighting consistent`;
+            } else if (mode === 'add') {
+                const raw = document.getElementById('addPrompt').value.trim();
+                if (!raw) return showToast('اكتب وصف الإضافة أولاً');
+                prompt = `Edit the image: ${raw}, keep main subject identity natural`;
+            } else if (mode === 'remove') {
+                prompt = 'Cleanly remove the highlighted masked area and reconstruct the background naturally';
+            } else if (mode === 'enhance') {
+                prompt = 'Enhance sharpness, clarity, and lighting while keeping exact facial features and composition';
+            }
+
+            const loader = document.getElementById('loader');
+            const loaderText = document.getElementById('loaderText');
+            loader.style.display = 'flex';
+            loaderText.textContent = 'جاري إرسال الطلب إلى الـ API...';
+
+            try {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = mainCanvas.width;
+                tempCanvas.height = mainCanvas.height;
+                const tCtx = tempCanvas.getContext('2d');
+                tCtx.drawImage(mainCanvas, 0, 0);
+
+                const imageBase64 = tempCanvas.toDataURL('image/jpeg', 0.9);
+                const maskBase64 = (mode === 'remove') ? maskCanvas.toDataURL('image/png') : null;
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`,
+                        'x-api-key': apiKey
+                    },
+                    body: JSON.stringify({
+                        mode,
+                        prompt,
+                        image: imageBase64,
+                        mask: maskBase64,
+                        width: mainCanvas.width,
+                        height: mainCanvas.height
+                    })
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const contentType = res.headers.get('content-type') || '';
+                let outputSrc = '';
+
+                if (contentType.includes('image/')) {
+                    const blob = await res.blob();
+                    outputSrc = URL.createObjectURL(blob);
+                } else {
+                    const data = await res.json();
+                    outputSrc = data.image || data.url || data.output || (data.data && (data.data.url || data.data[0]?.url)) || '';
+                    if (outputSrc && !outputSrc.startsWith('http') && !outputSrc.startsWith('data:')) {
+                        outputSrc = 'data:image/png;base64,' + outputSrc;
+                    }
+                }
+
+                if (!outputSrc) {
+                    throw new Error('لم يتم العثور على صورة في استجابة الـ API');
+                }
+
+                const resultImg = new Image();
+                resultImg.crossOrigin = 'anonymous';
+                await new Promise((resolve, reject) => {
+                    resultImg.onload = resolve;
+                    resultImg.onerror = () => reject(new Error('تعذر تحميل الصورة الناتجة'));
+                    resultImg.src = outputSrc;
+                });
+
+                ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+                ctx.drawImage(resultImg, 0, 0, mainCanvas.width, mainCanvas.height);
+                clearMask();
+                saveState();
+                showToast('تم تنفيذ التعديل بنجاح');
+            } catch (err) {
+                console.error(err);
+                showToast(`تعذر إتمام طلب الـ API (${err.message})`);
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = `ai-studio-${Date.now()}.png`;
+            link.href = mainCanvas.toDataURL('image/png');
+            link.click();
+            showToast('جاري حفظ الصورة');
+        }
+    </script>
+</body>
+</html>
